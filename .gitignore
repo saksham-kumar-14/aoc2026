@@ -1,0 +1,7 @@
+build/
+.direnv/
+.env
+inputs/*
+*.o
+*.hi
+*.dyn_*
