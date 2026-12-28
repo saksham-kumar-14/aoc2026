@@ -1,5 +1,4 @@
 #include <bits/stdc++.h>
-#include <string>
 using namespace std;
 
 static vector<string> read_lines(istream& in) {
@@ -91,8 +90,96 @@ static string part1(const vector<string>& input) {
     return to_string(ans.first) + "," + to_string((ans.second));
 }
 
+static pair<string, pair<int,int>> findRoot(map<string, pair<string, pair<int,int>>> &parent, string name){
+    int x = 0, y = 0;
+    while(parent.count(name)){
+        x += parent[name].second.first;
+        y += parent[name].second.second;
+        name = parent[name].first;
+    }
+    return {name, {x, y}};
+}
+
+// root a = root b + (x, y)
+static bool join(map<string, pair<string, pair<int,int>>> &parent, string a, string b, int x, int y){
+    if(a == b) return false;
+    if(a == "@"){
+        swap(a, b);
+        x = -x;
+        y = -y;
+    }
+    parent[a] = {b, {x, y}};
+    return true;
+}
+
+// 2*c - a - b = (x, y)
+struct midType{
+    string c, a, b;
+    int x, y;
+};
+
+static midType toRoots(const infoType &it, map<string, pair<string, pair<int,int>>> &parent){
+    auto [c, oc] = findRoot(parent, it.var);
+    auto [a, oa] = findRoot(parent, it.var1);
+    auto [b, ob] = findRoot(parent, it.var2);
+    return {c, a, b, oa.first + ob.first - 2 * oc.first, oa.second + ob.second - 2 * oc.second};
+}
+
 static string part2(const vector<string>& input) {
-    return "";
+    map<string, pair<string, pair<int,int>>> parent;
+    vector<infoType> mids;
+
+    for(string s : input){
+        infoType it = process(s);
+        if(it.var.empty()) continue;
+        if(it.type == 3){
+            mids.push_back(it);
+            continue;
+        }
+        auto [v, ov] = findRoot(parent, it.var);
+        if(it.type == 1){
+            join(parent, v, "@", it.coord.first - ov.first, it.coord.second - ov.second);
+        }else{
+            auto [u, ou] = findRoot(parent, it.var1);
+            join(parent, v, u, ou.first + it.dCoord.first - ov.first, ou.second + it.dCoord.second - ov.second);
+        }
+    }
+
+    bool changed = true;
+    while(changed){
+        changed = false;
+        for(size_t i = 0; i < mids.size(); i++){
+            midType p = toRoots(mids[i], parent);
+            if(p.a == p.b){
+                if(join(parent, p.c, p.a, p.x / 2, p.y / 2)) changed = true;
+            }else if(p.c == p.a){
+                if(join(parent, p.c, p.b, p.x, p.y)) changed = true;
+            }else if(p.c == p.b){
+                if(join(parent, p.c, p.a, p.x, p.y)) changed = true;
+            }
+
+            for(size_t j = i + 1; j < mids.size(); j++){
+                p = toRoots(mids[i], parent);
+                midType q = toRoots(mids[j], parent);
+                if((p.a == q.a and p.b == q.b) or (p.a == q.b and p.b == q.a)){
+                    // same ends
+                    if(join(parent, p.c, q.c, (p.x - q.x) / 2, (p.y - q.y) / 2)) changed = true;
+                }else if(p.c == q.c){
+                    // same middle and one shared end
+                    string one, two;
+                    if(p.a == q.a) one = p.b,two = q.b;
+                    else if(p.a == q.b) one = p.b, two = q.a;
+                    else if(p.b == q.a) one = p.a, two = q.b;
+                    else if(p.b == q.b) one = p.a, two = q.a;
+                    else continue;
+                    if(join(parent, one, two, q.x - p.x, q.y - p.y)) changed = true;
+                }
+            }
+        }
+    }
+
+    auto [root, off] = findRoot(parent, "X");
+    return to_string(off.first) + "," + to_string(off.second);
 }
 
 int main() {
